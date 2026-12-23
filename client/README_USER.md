@@ -1,0 +1,24 @@
+# MCP 本地助手使用说明
+
+本工具让你通过网页版 **Gemini** 或 **ChatGPT** 直接操作自己电脑上的本地文件和终端。不用的时候按 **`Ctrl+C`** 关闭窗口即可立即断开。
+
+## 1. 首次安装（只需 1 次）
+需要 Python 3.9+，安装唯一依赖：
+```bash
+pip install websockets
+```
+
+## 2. 网页端绑定 MCP（只需 1 次）
+- **Gemini 网页版**：左下角设置 → 关联应用 → `+ 自定义` → 填入 `https://20.24.114.78/mcp` → 在弹出的页面输入管理员给你的**用户名和密码**并点「登录并授权」。
+- **ChatGPT 网页版**：插件 → 添加 → 添加自定义 MCP 服务器 → 填入 `https://20.24.114.78/mcp`（身份验证选 `OAuth`）→ 弹窗登录并授权。
+
+## 3. 每次使用时启动客户端
+- **Windows**：用记事本打开 `start_windows.bat`，填入你的 `BACKWIRE_NAME`、`BACKWIRE_TOKEN` 和工作目录 `BACKWIRE_WORKDIR`，保存后双击运行。
+- **Ubuntu / macOS**：修改 `start_linux.sh` 里的同名配置，运行 `bash start_linux.sh`。
+- 看到 `Connected to wss://...` 后即可在网页版 AI 对话里使用。
+- **不用时直接按 `Ctrl+C` 关闭窗口**，AI 立即无法再访问你的电脑。
+
+## 安全提示
+- 默认只允许读取 `--workdir` 目录下的文件；`--allow-write` 允许写入， `--allow-shell` 允许执行命令行。
+- 如果希望 AI 每次执行 Shell 命令前先由你在终端敲 `y` 确认，在启动命令末尾加上 `--confirm-shell`。
+- 流量会经由中转服务器内存转发（服务器不记录文件内容和命令输出）。

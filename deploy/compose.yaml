@@ -1,0 +1,21 @@
+services:
+  mcp-hub:
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile
+    container_name: mcp-hub
+    restart: unless-stopped
+    environment:
+      PUBLIC_BASE_URL: "https://20.24.114.78"
+      MCP_DATA_DIR: "/app/data"
+      TRUSTED_PROXIES: "127.0.0.1,::1,172.16.0.0/12,10.0.0.0/8"
+    volumes:
+      - ./data:/app/data
+    mem_limit: 256m
+    networks:
+      - personal_proxy_net
+
+networks:
+  personal_proxy_net:
+    name: personal-proxy_default
+    external: true
