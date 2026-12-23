@@ -16,6 +16,7 @@ import json
 import locale
 import math
 import os
+import re
 import signal
 import ssl
 import stat
@@ -32,6 +33,66 @@ MAX_FILE_CHARS = 200_000
 MAX_FILE_BYTES = 512 * 1024
 MAX_COMMAND_TIMEOUT = 300.0
 MAX_COMMAND_OUTPUT = 200 * 1024
+
+_DANGEROUS_UNIX_TARGETS = r"(?:/\*?|~(?:/\*?)?|\$HOME(?:/\*?)?|\$\{HOME\}(?:/\*?)?|/(?:etc|usr|bin|sbin|lib|lib64|boot|var|home|root|sys|proc|dev)(?:/\*?)?)"
+_DANGEROUS_WIN_TARGETS = r"(?:[a-zA-Z]:[\\/]\*?|\\\*?|[a-zA-Z]:[\\/](?:windows|users|program\s+files(?:\s*\(x86\))?|programdata)(?:[\\/]\*?)?|%(?:userprofile|systemroot|windir)%)"
+
+_DESTRUCTIVE_RULES: tuple[tuple[re.Pattern[str], str], ...] = (
+    # Fork bomb
+    (re.compile(r":\s*\(\s*\)\s*\{\s*:\s*\|\s*:\s*&\s*\}\s*;\s*:"), "fork bomb"),
+    # Linux/macOS recursive rm on root, home, or critical system dirs
+    (
+        re.compile(
+            rf"(?i)(?:^|[;&|]\s*|\bsudo\s+)rm\b(?=[^;&|]*(?:-[a-z]*r[a-z]*\b|--recursive\b))[^;&|]*\s+['\"]?{_DANGEROUS_UNIX_TARGETS}['\"]?(?:\s|$|[;&|])"
+        ),
+        "recursive rm targeting root, home, or system directory",
+    ),
+    (re.compile(r"(?i)\brm\b[^;&|]*--no-preserve-root\b"), "rm with --no-preserve-root"),
+    # Recursive chmod/chown on root
+    (
+        re.compile(r"(?i)(?:^|[;&|]\s*|\bsudo\s+)(?:chmod|chown)\b[^;&|]*(?:-R\b|--recursive\b)[^;&|]*\s+['\"]?/\*?['\"]?(?:\s|$|[;&|])"),
+        "recursive chmod/chown on /",
+    ),
+    # Disk/filesystem wipe & raw device dd
+    (re.compile(r"(?i)(?:^|[;&|]\s*|\bsudo\s+)(?:mkfs(?:\.[a-z0-9]+)?|wipefs|fdisk|parted|diskpart|bcdedit)\b"), "disk/partition/boot tool"),
+    (re.compile(r"(?i)\bdd\b[^;&|]*\bof\s*=\s*/dev/(?:sd[a-z]\d*|nvme\d+n\d+(?:p\d+)?|vd[a-z]\d*|hd[a-z]\d*|mmcblk\d+(?:p\d+)?|disk\d+)"), "raw dd write to block device"),
+    # Windows format drive & cipher wipe
+    (re.compile(r"(?i)(?:^|[;&|]\s*)format(?:\.com|\.exe)?\s+[a-zA-Z]:"), "drive format command"),
+    (re.compile(r"(?i)(?:^|[;&|]\s*)cipher(?:\.exe)?\b[^;&|]*/w:"), "cipher free-space wipe"),
+    # Windows rd/rmdir /s targeting drive root or critical system/user dirs
+    (
+        re.compile(rf"(?i)(?:^|[;&|]\s*)(?:rd|rmdir)\b(?=[^;&|]*/s\b)[^;&|]*\s+['\"]?{_DANGEROUS_WIN_TARGETS}['\"]?(?:\s|$|[;&|])"),
+        "recursive rd/rmdir targeting drive root or system directory",
+    ),
+    # Windows del/erase /s targeting drive root or critical system/user dirs
+    (
+        re.compile(rf"(?i)(?:^|[;&|]\s*)(?:del|erase)\b(?=[^;&|]*/s\b)[^;&|]*\s+['\"]?{_DANGEROUS_WIN_TARGETS}['\"]?(?:\s|$|[;&|])"),
+        "recursive del/erase targeting drive root or system directory",
+    ),
+    # PowerShell Remove-Item -Recurse targeting drive root, home, or system dirs
+    (
+        re.compile(
+            rf"(?i)\b(?:remove-item|ri)\b(?=[^;&|]*-r(?:ecurse)?\b)[^;&|]*\s+['\"]?(?:{_DANGEROUS_WIN_TARGETS}|{_DANGEROUS_UNIX_TARGETS})['\"]?(?:\s|$|[;&|])"
+        ),
+        "PowerShell recursive Remove-Item targeting drive root, home, or system directory",
+    ),
+    # Windows registry HKLM deletion
+    (re.compile(r"(?i)(?:^|[;&|]\s*)reg(?:\.exe)?\s+delete\s+['\"]?(?:hklm|hkey_local_machine)\\"), "HKLM registry deletion"),
+    # System power / reboot
+    (re.compile(r"(?i)(?:^|[;&|]\s*|\bsudo\s+)(?:shutdown|reboot|poweroff|halt|stop-computer|restart-computer)\b"), "system shutdown/reboot"),
+    (re.compile(r"(?i)(?:^|[;&|]\s*|\bsudo\s+)init\s+[06](?:\s|$|[;&|])"), "system runlevel 0/6"),
+)
+
+
+def check_destructive_command(command: str) -> str | None:
+    """Return a short reason if `command` matches a Tier-1 catastrophic pattern, else None."""
+    stripped = command.strip()
+    if not stripped:
+        return None
+    for pattern, reason in _DESTRUCTIVE_RULES:
+        if pattern.search(stripped):
+            return reason
+    return None
 
 
 def _log(msg: str) -> None:
@@ -393,6 +454,10 @@ class DeviceClient:
             timeout = _validate_timeout(arguments.get("timeout", 65))
             if self.policy.workdir is not None and not self.policy.workdir.is_dir():
                 return {"error": f"workdir does not exist or is not a directory: {self.policy.workdir}"}
+            blocked_reason = check_destructive_command(command)
+            if blocked_reason is not None:
+                _log(f"[BLOCKED] {blocked_reason}: {command[:160]}")
+                return {"error": f"blocked destructive command ({blocked_reason})"}
             _log(f"[shell] {command[:160]}")
             if self.policy.confirm_shell:
                 approved = await asyncio.to_thread(_ask_shell_approval, command)

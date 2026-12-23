@@ -4,5 +4,6 @@ __pycache__/
 data/
 work/
 client/start_yungzzi.bat
+client/start_yungzzi.ps1
 *.sqlite3*
 .pytest_cache/
