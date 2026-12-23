@@ -1,0 +1,118 @@
+name: Release Client Bundles
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-python-bundle:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run client guard tests
+        run: |
+          pip install --no-cache-dir pytest
+          pytest tests/test_client_guard.py -v
+
+      - name: Package cross-platform Python client bundle
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          mkdir -p dist_bundle/MCPAssistant-Client
+          cp client/mcp_client.py client/start_windows.ps1 client/start_windows.bat client/start_linux.sh client/README_USER.md dist_bundle/MCPAssistant-Client/
+          chmod +x dist_bundle/MCPAssistant-Client/start_linux.sh
+          (cd dist_bundle && zip -r "../MCPAssistant-Client-Python-${TAG}.zip" MCPAssistant-Client)
+
+      - name: Upload Python client artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: client-python
+          path: MCPAssistant-Client-Python-*.zip
+
+  build-windows-exe:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build standalone Windows executable
+        shell: pwsh
+        run: |
+          pip install --no-cache-dir websockets certifi pyinstaller
+          pyinstaller --onefile --clean --name mcp_client --collect-data certifi client/mcp_client.py
+          .\dist\mcp_client.exe --help
+
+      - name: Package Windows No-Python bundle
+        shell: pwsh
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          $stage = "dist_win\MCPAssistant-Windows"
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          Copy-Item dist\mcp_client.exe, client\start_windows.ps1, client\start_windows.bat, client\README_USER.md $stage
+          Compress-Archive -Path $stage -DestinationPath "MCPAssistant-Client-Windows-NoPython-$tag.zip"
+
+      - name: Upload Windows EXE artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: client-windows-exe
+          path: MCPAssistant-Client-Windows-NoPython-*.zip
+
+  publish-release:
+    needs: [build-python-bundle, build-windows-exe]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download release artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release_assets
+          merge-multiple: true
+
+      - name: Generate SHA256 checksums
+        run: |
+          (cd release_assets && sha256sum *.zip > SHA256SUMS.txt)
+          cat release_assets/SHA256SUMS.txt
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          cat << 'EOF' > release_notes.md
+          ## MCPAssistant 客户端发布包
+
+          让你在网页版 **Gemini** / **ChatGPT** 对话中安全操作自己电脑上的本地文件与终端。不用时按 `Ctrl+C` 关掉窗口即可立即断开。
+
+          ### 下载哪个包？
+          - **Windows（推荐，免装 Python）**：下载 `MCPAssistant-Client-Windows-NoPython-*.zip`，解压后编辑 `start_windows.ps1` 填入管理员给你的配置，双击 `start_windows.bat` 即可运行。
+          - **Ubuntu / macOS / 已有 Python 环境**：下载 `MCPAssistant-Client-Python-*.zip`，先装依赖 `pip install websockets certifi`，改完配置运行即可。
+
+          ### 快速上手
+          1. 向管理员获取你的 **OAuth 账号密码** 与 **设备名称 / 设备 Token**。
+          2. 在 Gemini 或 ChatGPT 网页端添加自定义 MCP 服务器（填入管理员提供的 `https://.../mcp` 地址），在弹出的深色登录页中完成授权。
+          3. 在本地配置文件（Windows 改 `start_windows.ps1`，Linux/macOS 改 `start_linux.sh`）里填好设备名、设备 Token 和允许共享的工作目录（支持中文路径）。
+          4. Windows 直接双击 `start_windows.bat`（Linux/macOS 运行 `bash start_linux.sh`），看到 `Connected` 即可开始使用。
+
+          ### 内置安全保护
+          - 多用户严格隔离，仅能访问自己名下的设备。
+          - 文件读写限制在指定工作目录内；内置对 `rm -rf /`、`rd /s /q C:\`、`format`、`diskpart`、`shutdown` 等一级毁灭性命令的硬拦截。
+          - 如需每条 Shell 命令执行前都在本机终端手动按 `y` 确认，在启动参数里加上 `--confirm-shell`。
+          EOF
+          gh release create "$TAG" release_assets/* \
+            --title "MCPAssistant $TAG" \
+            --notes-file release_notes.md
