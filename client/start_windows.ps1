@@ -11,7 +11,7 @@ $WorkDir     = Join-Path $env:USERPROFILE "mcp_work"
 $ExtraArgs   = @("--allow-write", "--allow-shell")
 # =================================================
 
-# 首次使用请先安装依赖：pip install websockets certifi
+# 若使用 Python 源码版，首次运行前请安装依赖：pip install websockets certifi
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 $env:PYTHONUTF8 = "1"
 $env:BACKWIRE_URL     = $HubUrl
@@ -19,6 +19,11 @@ $env:BACKWIRE_NAME    = $DeviceName
 $env:BACKWIRE_TOKEN   = $DeviceToken
 $env:BACKWIRE_WORKDIR = $WorkDir
 
+$ExePath      = Join-Path $PSScriptRoot "mcp_client.exe"
 $ClientScript = Join-Path $PSScriptRoot "mcp_client.py"
-& python $ClientScript @ExtraArgs @args
+if (Test-Path $ExePath) {
+    & $ExePath @ExtraArgs @args
+} else {
+    & python $ClientScript @ExtraArgs @args
+}
 Read-Host "按回车键退出"

@@ -2,8 +2,9 @@
 
 本工具让你通过网页版 **Gemini** 或 **ChatGPT** 直接操作自己电脑上的本地文件和终端。不用的时候按 **`Ctrl+C`** 关闭窗口即可立即断开。
 
-## 1. 首次安装（只需 1 次）
-需要 Python 3.9+，安装依赖：
+## 1. 首次准备（只需 1 次）
+- 如果你下载的是 **Windows 免 Python 版**（压缩包里有 `mcp_client.exe`）：**跳过这一步**，直接看第 2 步！
+- 如果你下载的是 **Python 源码版**（Windows / Ubuntu / macOS，需要 Python 3.9+），先安装依赖：
 ```bash
 pip install websockets certifi
 ```
