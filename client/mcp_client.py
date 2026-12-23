@@ -17,6 +17,7 @@ import locale
 import math
 import os
 import signal
+import ssl
 import stat
 import subprocess
 import sys
@@ -363,6 +364,16 @@ class DeviceClient:
             "max_size": 8 * 1024 * 1024,
             "proxy": self.proxy if self.proxy else None,
         }
+        if urlparse(self.url).scheme == "wss":
+            ssl_ctx = None
+            if not os.getenv("SSL_CERT_FILE"):
+                try:
+                    import certifi  # type: ignore[import-not-found]
+                    ssl_ctx = ssl.create_default_context(cafile=certifi.where())
+                except ImportError:
+                    ssl_ctx = ssl.create_default_context()
+            if ssl_ctx is not None:
+                kwargs["ssl"] = ssl_ctx
         try:
             return await websockets.connect(self.url, additional_headers=headers, **kwargs)
         except TypeError:
@@ -496,7 +507,7 @@ class DeviceClient:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="MCPAssistant reverse WebSocket client")
-    parser.add_argument("--url", default=os.getenv("BACKWIRE_URL", "wss://20.24.114.78/ws/terminal"))
+    parser.add_argument("--url", default=os.getenv("BACKWIRE_URL", "wss://20-24-114-78.sslip.io/ws/terminal"))
     parser.add_argument("--token", default=os.getenv("BACKWIRE_TOKEN"))
     parser.add_argument("--name", default=os.getenv("BACKWIRE_NAME"))
     parser.add_argument("--kind", choices=("headless", "desktop"), default=os.getenv("BACKWIRE_KIND", "headless"))

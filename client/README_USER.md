@@ -3,14 +3,14 @@
 本工具让你通过网页版 **Gemini** 或 **ChatGPT** 直接操作自己电脑上的本地文件和终端。不用的时候按 **`Ctrl+C`** 关闭窗口即可立即断开。
 
 ## 1. 首次安装（只需 1 次）
-需要 Python 3.9+，安装唯一依赖：
+需要 Python 3.9+，安装依赖：
 ```bash
-pip install websockets
+pip install websockets certifi
 ```
 
 ## 2. 网页端绑定 MCP（只需 1 次）
-- **Gemini 网页版**：左下角设置 → 关联应用 → `+ 自定义` → 填入 `https://20.24.114.78/mcp` → 在弹出的页面输入管理员给你的**用户名和密码**并点「登录并授权」。
-- **ChatGPT 网页版**：插件 → 添加 → 添加自定义 MCP 服务器 → 填入 `https://20.24.114.78/mcp`（身份验证选 `OAuth`）→ 弹窗登录并授权。
+- **Gemini 网页版**：左下角设置 → 关联应用 → `+ 自定义` → 填入 `https://20-24-114-78.sslip.io/mcp`（其他设置留空）→ 在弹出的页面输入管理员给你的**用户名和密码**并点「登录并授权」。
+- **ChatGPT 网页版**：插件 → 添加 → 添加自定义 MCP 服务器 → 填入 `https://20-24-114-78.sslip.io/mcp`（身份验证选 `OAuth`，高级设置留空）→ 弹窗登录并授权。
 
 ## 3. 每次使用时启动客户端
 - **Windows**：用记事本打开 `start_windows.bat`，填入你的 `BACKWIRE_NAME`、`BACKWIRE_TOKEN` 和工作目录 `BACKWIRE_WORKDIR`，保存后双击运行。

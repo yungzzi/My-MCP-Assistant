@@ -6,6 +6,7 @@ import hashlib
 import hmac
 import html
 import json
+import logging
 import secrets
 import sqlite3
 import threading
@@ -22,6 +23,8 @@ from backwire.hub import AuthRateLimiter
 
 from .users import UserStore
 
+
+logger = logging.getLogger("uvicorn.error")
 
 AUTH_CODE_TTL = 300          # 5 minutes
 ACCESS_TOKEN_TTL = 3600      # 1 hour
@@ -498,7 +501,7 @@ def create_oauth_router(
         if "authorization_code" not in grant_types:
             grant_types = ["authorization_code", *grant_types]
 
-        auth_method = str(body.get("token_endpoint_auth_method") or "none")
+        auth_method = str(body.get("token_endpoint_auth_method") or "client_secret_basic")
         if auth_method not in {"none", "client_secret_post", "client_secret_basic"}:
             auth_method = "none"
 
@@ -507,6 +510,14 @@ def create_oauth_router(
             redirect_uris=redirect_uris,
             grant_types=grant_types,
             token_endpoint_auth_method=auth_method,
+        )
+        logger.info(
+            "OAuth DCR registered client_id=%s name=%r auth_method=%s grants=%s uris=%d",
+            created["client_id"],
+            client_name,
+            auth_method,
+            grant_types,
+            len(redirect_uris),
         )
         return JSONResponse(created, status_code=201)
 
