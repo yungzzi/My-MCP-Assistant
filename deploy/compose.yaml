@@ -6,7 +6,7 @@ services:
     container_name: mcp-hub
     restart: unless-stopped
     environment:
-      PUBLIC_BASE_URL: "https://20.24.114.78"
+      PUBLIC_BASE_URL: "https://20-24-114-78.sslip.io"
       MCP_DATA_DIR: "/app/data"
       TRUSTED_PROXIES: "127.0.0.1,::1,172.16.0.0/12,10.0.0.0/8"
     volumes:

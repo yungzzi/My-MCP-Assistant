@@ -132,7 +132,7 @@ def main() -> None:
     p_add.add_argument("username")
     p_add.add_argument("--device", help="Device name (default: <username>-pc)")
     p_add.add_argument("--password", help="OAuth password (auto-generated if omitted)")
-    p_add.add_argument("--ws-url", default="wss://20.24.114.78/ws/terminal")
+    p_add.add_argument("--ws-url", default="wss://20-24-114-78.sslip.io/ws/terminal")
     p_add.set_defaults(func=cmd_add_user)
 
     p_dev = sub.add_parser("add-device", help="Add or rotate a device token for an existing user")
